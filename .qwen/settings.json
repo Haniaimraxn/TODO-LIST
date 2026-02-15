@@ -4,7 +4,7 @@
       "selectedType": "qwen-oauth"
     }
   },
-  "$version": 2,
+  "$version": 3,
   "ide": {
     "hasSeenNudge": true,
     "enabled": true
