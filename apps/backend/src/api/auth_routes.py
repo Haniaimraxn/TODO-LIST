@@ -6,6 +6,7 @@ from ..database.database import get_session
 from ..models.user import User, UserCreate, UserRead
 from ..utils.token_utils import create_access_token, get_password_hash, verify_password
 from ..middleware.jwt_middleware import JWTBearer
+from ..middleware.jwt_auth import get_current_user
 
 router = APIRouter()
 
@@ -13,7 +14,7 @@ router = APIRouter()
 oauth2_scheme = JWTBearer()
 
 
-@router.post("/auth/register", response_model=UserRead)
+@router.post("/register", response_model=UserRead)
 async def register(user: UserCreate, session: Session = Depends(get_session)):
     # Check if user already exists
     existing_user = session.exec(select(User).where(User.email == user.email)).first()
@@ -53,7 +54,7 @@ async def register(user: UserCreate, session: Session = Depends(get_session)):
     return db_user
 
 
-@router.post("/auth/login")
+@router.post("/login")
 async def login(email: str, password: str, session: Session = Depends(get_session)):
     # Find user by email
     user = session.exec(select(User).where(User.email == email)).first()
@@ -85,23 +86,44 @@ async def login(email: str, password: str, session: Session = Depends(get_sessio
     }
 
 
-@router.post("/auth/logout")
+@router.post("/logout")
 async def logout(token: str = Depends(oauth2_scheme)):
     # In a real implementation, you might add the token to a blacklist
     # For now, we just return a success message
     return {"message": "Logged out successfully"}
 
 
-@router.post("/auth/forgot-password")
+@router.post("/forgot-password")
 async def forgot_password(email: str):
     # In a real implementation, you would send a password reset email
     # For now, we just return a success message
     return {"message": "Password reset email sent if account exists"}
 
 
-@router.post("/auth/reset-password")
+@router.post("/reset-password")
 async def reset_password(reset_token: str, new_password: str):
     # In a real implementation, you would validate the reset token
     # and update the user's password
     # For now, we just return a success message
     return {"message": "Password reset successful"}
+
+
+@router.get("/me", response_model=UserRead)
+async def get_me(
+    current_user_id: str = Depends(get_current_user),
+    session: Session = Depends(get_session)
+):
+    """
+    Get the current authenticated user's information.
+    Requires a valid JWT token in the Authorization header.
+    """
+    # Convert user_id from string to UUID/int as needed
+    user = session.get(User, current_user_id)
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    return user

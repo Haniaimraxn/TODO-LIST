@@ -1,8 +1,11 @@
 // pages/login.tsx
 import { useState, useEffect } from 'react';
-import { signIn, getSession } from 'better-auth/client';
+import { getSession } from 'better-auth/client';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import axios from 'axios';
+
+const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8001';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -15,14 +18,24 @@ export default function LoginPage() {
   useEffect(() => {
     const checkSession = async () => {
       try {
-        const session = await getSession();
-        // More robust check for user existence
-        if (session && session.user && typeof session.user === 'object') {
-          // If user is already logged in, redirect to dashboard
-          router.push('/dashboard');
+        const token = localStorage.getItem('access_token');
+        if (token) {
+          // Verify token is still valid
+          try {
+            const response = await axios.get(`${API_URL}/api/auth/me`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            if (response.data) {
+              router.push('/dashboard');
+              return;
+            }
+          } catch {
+            // Token invalid, clear it
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user');
+          }
         }
       } catch (error) {
-        // If there's an error getting session, continue to login form
         console.error('Error checking session:', error);
       }
     };
@@ -36,17 +49,25 @@ export default function LoginPage() {
     setError('');
 
     try {
-      const response = await signIn.email({
-        email,
-        password,
-        callbackURL: '/dashboard', // Redirect to dashboard after login
+      const response = await axios.post(`${API_URL}/api/auth/login`, null, {
+        params: { email, password }
       });
 
-      if (!response) {
+      const { access_token, user } = response.data;
+      
+      if (access_token && user) {
+        // Store token and user data
+        localStorage.setItem('access_token', access_token);
+        localStorage.setItem('user', JSON.stringify(user));
+        
+        // Redirect to dashboard
+        router.push('/dashboard');
+      } else {
         setError('Invalid email or password');
       }
     } catch (err: any) {
-      setError(err.message || 'An error occurred during login');
+      const message = err.response?.data?.detail || err.message || 'An error occurred during login';
+      setError(message);
       console.error(err);
     } finally {
       setIsLoading(false);

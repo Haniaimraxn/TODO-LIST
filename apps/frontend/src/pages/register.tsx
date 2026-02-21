@@ -1,7 +1,9 @@
 // pages/register.tsx
 import { useState } from 'react';
 import { useRouter } from 'next/router';
-import { client } from '../services/auth-service';
+import axios from 'axios';
+
+const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8001';
 
 const RegisterPage = () => {
   const [email, setEmail] = useState('');
@@ -11,13 +13,16 @@ const RegisterPage = () => {
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoading(true);
 
     if (password !== confirmPassword) {
       setError('Passwords do not match');
+      setIsLoading(false);
       return;
     }
 
@@ -25,26 +30,30 @@ const RegisterPage = () => {
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d@$!%*?&]{8,}$/;
     if (!passwordRegex.test(password)) {
       setError('Password must be at least 8 characters with mixed case and numbers');
+      setIsLoading(false);
       return;
     }
 
     try {
-      // Attempt to register using Better Auth
-      const response = await client.signUp.email({
+      // Register using the backend API
+      const response = await axios.post(`${API_URL}/api/auth/register`, {
         email,
         password,
-        firstName,
-        lastName,
-        callbackURL: '/login', // Redirect to login after registration
+        password_confirm: confirmPassword,
+        first_name: firstName,
+        last_name: lastName,
       });
 
-      if (response) {
+      if (response.data) {
         setSuccess(true);
         setError('');
       }
-    } catch (err) {
-      setError('An error occurred during registration');
+    } catch (err: any) {
+      const message = err.response?.data?.detail || 'An error occurred during registration';
+      setError(message);
       console.error(err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -57,16 +66,16 @@ const RegisterPage = () => {
               Registration Successful
             </h2>
             <p className="mt-2 text-center text-sm text-gray-600">
-              Your account has been created. Please check your email to verify your account.
+              Your account has been created successfully.
             </p>
           </div>
           <div className="mt-8 text-center">
-            <a
-              href="/login"
+            <button
+              onClick={() => router.push('/login')}
               className="font-medium text-indigo-600 hover:text-indigo-500"
             >
               Go to Login
-            </a>
+            </button>
           </div>
         </div>
       </div>

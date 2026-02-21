@@ -33,6 +33,20 @@ async def create_task(todo: TodoCreate, current_user_id: str = Depends(get_curre
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
+        # Check for duplicate title within the user's tasks (FR-015)
+        existing_task = session.exec(
+            select(Todo).where(
+                Todo.owner_id == current_user_id,
+                Todo.title == todo.title
+            )
+        ).first()
+        
+        if existing_task:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A task with this title already exists for your account"
+            )
+
         # Create the new todo with the current user as owner
         db_todo = Todo.model_validate(todo)
         db_todo.owner_id = current_user_id
